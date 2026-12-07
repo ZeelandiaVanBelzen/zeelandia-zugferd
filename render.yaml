@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: zeelandia-zugferd
+    runtime: docker
+    plan: free          # change to "starter" for production
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: API_TOKEN
+        generateValue: true   # Render creates the secret; it is never stored in the repo
