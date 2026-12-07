@@ -1,0 +1,5 @@
+factur-x==7.10
+pypdf==7.3.0
+lxml
+flask>=3,<4
+gunicorn
