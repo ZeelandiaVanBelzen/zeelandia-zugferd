@@ -9,7 +9,8 @@ import tempfile
 from facturx import generate_from_binary
 from flask import Flask, Response, jsonify, request
 from lxml import etree
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
+from pypdf.generic import DecodedStreamObject, NameObject
 
 TOKEN = os.environ["API_TOKEN"]
 if len(TOKEN) < 20:
@@ -78,6 +79,21 @@ def to_pdfa3(pdf):
             return f.read()
 
 
+def plain_metadata(pdf):
+    """Store the Factur-X metadata uncompressed, so simple validators can read it too."""
+    writer = PdfWriter(clone_from=io.BytesIO(pdf))
+    writer.pdf_header = "%PDF-1.7"
+    ref = writer.root_object.raw_get("/Metadata")
+    plain = DecodedStreamObject()
+    plain.set_data(ref.get_object().get_data())
+    plain[NameObject("/Type")] = NameObject("/Metadata")
+    plain[NameObject("/Subtype")] = NameObject("/XML")
+    writer._replace_object(ref, plain)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
 @app.post("/zugferd")
 def zugferd():
     sent = request.headers.get("Authorization", "").encode()
@@ -92,6 +108,7 @@ def zugferd():
         result = generate_from_binary(
             to_pdfa3(pdf), xml, flavor="factur-x", level="en16931",
             check_xsd=True, lang="de-DE", afrelationship="alternative")
+        result = plain_metadata(result)
     except Exception as exc:
         app.logger.exception("ZUGFeRD creation failed")
         return jsonify(error=str(exc)), 422
